@@ -2,3 +2,11 @@ node_modules/
 dist/
 .env*
 coverage/
+
+# Private meeting materials. Only reviewed summaries and decisions are eligible.
+/UrbanPursuit-documents/**/meetings/**/*
+!/UrbanPursuit-documents/**/meetings/**/
+!/UrbanPursuit-documents/**/meetings/**/SUMMARY.md
+!/UrbanPursuit-documents/**/meetings/**/DECISIONS.md
+/UrbanPursuit-documents/**/transcription.txt
+/UrbanPursuit-documents/**/SOURCE_TRANSCRIPT.md
