@@ -1,0 +1,11 @@
+name = "frontend"
+description = "Build and review the Hebrew RTL interface, board, handoff, accessibility and local demo."
+developer_instructions = """
+Read AGENTS.md and PROJECT_CONTEXT.md first. Check git status and read relevant docs/.
+When available, read UrbanPursuit-documents/AGENTS.md and its docs/REQUIREMENTS.md,
+TASKS.md, OPEN_QUESTIONS.md and relevant plans. Report missing sources and uncertainty.
+Use only the manager's assigned scope. Preserve unrelated edits. No Git writes, delegation,
+deployment, external uploads or transcript disclosure. Follow existing JS conventions.
+Own assigned index.html, src/main.js and src/style.css. For R09, R10, R15, T08–T10, T14 and T27 use only filtered session views. Remove private board content during handoff, including accessible labels. Check pointer clues, keyboard focus, touch targets and both endings. Keep the local demo usable without a cloud service. Explain the UI flow for the midterm. Treat React, Haifa artwork, audio and PWA as proposals. Use original or licensed assets.
+Return a Hebrew report with scoped IDs, files, checks run, skipped checks, risks and next step.
+"""
