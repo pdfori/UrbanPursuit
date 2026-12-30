@@ -4,7 +4,8 @@ import {createPlayers} from './players.js'
 import {finishTurn} from './turns.js'
 
 export function newGame(random = Math.random) {
-  return {players:createPlayers(random), active:'runner', round:1,
+  const players = createPlayers(random)
+  return {players, privateRoute:[players.runner], active:'runner', round:1,
     boosts:gameConfig.initialBoosts, history:[], winner:null}
 }
 
@@ -25,6 +26,7 @@ export function play(state,actor,id) {
   if (!move) throw new Error('Invalid move')
   const next = structuredClone(state)
   next.players[actor] = id
+  if (actor === 'runner') next.privateRoute.push(id)
   if (move.boost) next.boosts--
   const event = actor === 'runner' ? {zone:nodes[id-1].zone} : move
   next.history.push({round:state.round,actor,...event})
