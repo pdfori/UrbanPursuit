@@ -44,10 +44,29 @@ export function play(state,actor,id) {
   return next
 }
 
-export function view(state,viewer) {
-  const {round,active,boosts,winner,history,players} = state
-  const visible = {scout:players.scout}
-  if (winner || (viewer === 'runner' && active === viewer)) visible.runner = players.runner
-  return {round,active,boosts,winner,history:structuredClone(history),
-    players:visible,moves:moves(state,viewer)}
+// Project only public event fields, even if the engine later records private metadata.
+function publicEvent({ round, actor, zone, id, boost }) {
+  if (actor === 'runner') return { round, actor, zone }
+  if (actor === 'scout') return { round, actor, id, boost }
+  throw new Error('Unknown history actor')
+}
+
+function publicView({ round, active, boosts, winner, history, players }) {
+  const visible = { scout: players.scout }
+  if (winner) visible.runner = players.runner
+  return { round, active, boosts, winner, history: history.map(publicEvent),
+    players: visible, moves: [] }
+}
+
+export function view(state, viewer) {
+  const result = publicView(state)
+  if (state.winner || viewer !== state.active) return result
+
+  if (viewer === 'runner') {
+    result.players.runner = state.players.runner
+    result.moves = moves(state, 'runner')
+  } else if (viewer === 'scout') {
+    result.moves = moves(state, 'scout')
+  }
+  return result
 }

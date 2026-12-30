@@ -43,3 +43,24 @@ test('the host rejects incompatible rules, illegal moves and moves after capture
     expect(() => localHost(JSON.stringify({ ...saved, ...changes }))).toThrow('Invalid game snapshot')
   }
 })
+
+test('different private routes with identical clues give identical scout views after restore', async () => {
+  async function follow(random, first, second) {
+    const host = localHost(saveGame(newGame(random)))
+    await host.session.move('runner', first)
+    await host.session.move('scout', 9)
+    const handoff = await host.session.move('runner', second)
+    const { session } = localHost(host.save())
+    const scout = await session.read('scout')
+    await session.move('scout', 10)
+    const runner = await session.read('runner')
+    return { handoff, scout, runner }
+  }
+
+  const west = await follow(() => 0, 2, 8)
+  const east = await follow(() => 0.25, 5, 11)
+  expect(west.handoff).toStrictEqual(east.handoff)
+  expect(west.scout).toStrictEqual(east.scout)
+  expect(west.runner.players.runner).toBe(8)
+  expect(east.runner.players.runner).toBe(11)
+})
