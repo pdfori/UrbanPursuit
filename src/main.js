@@ -1,12 +1,14 @@
 import './style.css'
+import { rolePanel, zoneNames } from './roles.js'
 import {nodes,edges} from './map.js'
 import {gameConfig} from './config.js'
 import {localSession} from './local.js'
 
 const {roundLimit: limit, scoutStart, runnerStarts, initialBoosts} = gameConfig
 const app = document.querySelector('#app')
-const names = {runner:'השליח',scout:'הסייר',harbor:'הנמל',market:'השוק',hills:'הגבעות'}
+const names = {runner:'השליח',scout:'הסייר',...zoneNames}
 const brand = '<small dir="ltr">◈ &nbsp; URBAN PURSUIT</small>'
+const titles = {runner:'השליח (הנמלט)', scout:'הסייר (הבלש)'}
 let session
 
 function card(content) {
@@ -47,10 +49,11 @@ async function start() {
   pass(await session.read())
 }
 function pass(state) {
-  card(`<p>סיבוב ${state.round} מתוך ${limit}</p><h2>העבירו את המכשיר לשחקן בתפקיד ${names[state.active]}</h2>
+  card(`<p>סיבוב ${state.round} מתוך ${limit}</p><h2 tabindex="-1">העבירו את המכשיר לשחקן בתפקיד ${titles[state.active]}</h2>
     <p>פתחו את הלוח רק כשהשחקן השני אינו מסתכל.</p>
     <button id="show">המסך פרטי, הציגו את הלוח</button>
     <button id="menu">תפריט ראשי</button>`)
+  app.querySelector('h2').focus()
   document.querySelector('#show').onclick = async () => board(await session.read(state.active))
 }
 
@@ -59,13 +62,14 @@ function map(state) {
     const from = nodes[a-1], to = nodes[b-1]
     return `<line x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}"/>`
   })
+  const showRunner = state.winner || state.active === 'runner'
   const stops = nodes.map(({id,x,y,zone}) => {
     const move = state.moves.find(m => m.id === id)
-    const role = state.players.scout === id ? 'scout' : state.players.runner === id ? 'runner' : ''
+    const role = state.players.scout === id ? 'scout' : showRunner && state.players.runner === id ? 'runner' : ''
     const kind = move ? (move.boost ? 'boost' : 'step') : ''
     const action = move ? `role="button" tabindex="0" data-id="${id}"` : ''
     return `<g transform="translate(${x} ${y})" class="${role} ${kind}" ${action}
-      aria-label="${names[zone]} ${id} ${move?.boost ? 'זינוק' : ''}">
+      aria-label="${names[zone]} ${id} ${role ? names[role] : ''} ${move?.boost ? 'זינוק' : ''}">
       <circle r="21"/><text y="6">${id}</text></g>`
   })
   return `<svg viewBox="0 0 660 410" aria-label="מפת העיר">
@@ -76,18 +80,19 @@ function map(state) {
 function board(state) {
   const {players,winner,active,round,boosts,history} = state
   const events = history.slice().reverse().map(e =>
-    `<li>${e.round} · ${names[e.actor]} — ${e.zone ? names[e.zone] : 'תחנה '+e.id+(e.boost?' בזינוק':'')}</li>`)
-  const hint = active === 'runner' ? 'בחרו שכן בירוק. כניסה לתחנת הסייר תוביל להפסד.' :
-    'ירוק לתנועה רגילה, כתום לזינוק של שתי תחנות. רק היעד נבדק לתפיסה.'
+    `<li>${e.round} · ${names[e.actor]} — ${e.actor === 'runner' ? names[e.zone] : 'תחנה '+e.id+(e.boost?' בזינוק':'')}</li>`)
+  const panel = winner
+    ? `<div class="role-panel"><h3>המשחק הסתיים</h3>
+      <p>השליח בתחנה ${players.runner}</p><p>הסייר בתחנה ${players.scout}</p>
+      <p>זינוקים שנותרו לסייר · ${boosts}</p></div>`
+    : rolePanel(state)
   app.innerHTML = `<header>${brand}<button id="start">התחלה מחדש</button><button id="menu">תפריט</button></header>
-    <article><div><h2>${winner ? names[winner]+' ניצח!' : 'תור '+names[active]} · סיבוב ${round}/${limit}</h2>
+    <article class="${winner ? 'finished' : active+'-turn'}"><div><h2 tabindex="-1">${winner ? names[winner]+' ניצח!' : 'תור '+titles[active]} · סיבוב ${round}/${limit}</h2>
     ${map(state)}
     <p>מלמעלה למטה, שש תחנות בכל רובע — הנמל, השוק, הגבעות</p></div>
-    <aside><b>🔵 הסייר בתחנה ${players.scout}</b>
-    <p>🟣 השליח ${players.runner ? 'בתחנה '+players.runner : 'במיקום נסתר'}</p>
-    <p>זינוקים שנותרו לסייר · ${boosts}</p>
-    <strong>${winner ? 'המשחק הסתיים' : hint}</strong>
+    <aside>${panel}
     <h3>יומן ציבורי</h3><ul>${events.join('') || '<li>המרדף התחיל</li>'}</ul></aside></article>`
+  app.querySelector('h2').focus()
   for (const target of app.querySelectorAll('[data-id]')) {
     target.onclick = async () => {
       app.replaceChildren()
