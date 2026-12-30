@@ -54,3 +54,9 @@ test('no action for handoffs, inactive players, unknown roles or finished games'
   expect(chooseMove({ ...active, active: 'unknown' })).toBeNull()
   expect(chooseMove({ ...active, winner: 'scout' })).toBeNull()
 })
+
+test('runner avoids a second scout even when the first scout is far away', () => {
+  const input = view(start(), 'runner')
+  input.scouts = [{ id: 10, boosts: 2 }, { id: 2, boosts: 1 }]
+  checkChoice(input, 7)
+})

@@ -78,3 +78,7 @@ assert.equal(handoff.boosts, 1)
 ## סוכני בסיס · T15
 
 העבירו ל־[chooseMove](../src/baseline.js) רק תצוגה מסוננת באמצעות `const id = chooseMove(await session.read(actor))`. מתקבל מספר תחנה מתוך `moves` או `null` אם אין פעולה, התפקיד לא מוכר או המשחק הסתיים. אם `id !== null`, שלחו `await session.move(actor, id)` לאימות במנוע. אין להעביר מצב פרטי או שמירה לסוכן.
+
+## משחק יחיד · T15a
+
+[soloSession(role, count, random)](../src/solo.js) מקבלת `runner` או `scout`, מספר שלם 2–6 ומחולל אקראי אופציונלי. `read()` ו־`move(id)` סינכרוניות ומחזירות תצוגה מסוננת לאדם אחרי תורות המחשב. מערך `scouts` מכיל תחנה ויתרת זינוקים לכל בלש. `scoutIndex` ביומן מתחיל באפס. שמירת משחק לשני אנשים אינה תומכת במצב זה.

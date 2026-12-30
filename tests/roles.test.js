@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { newGame, play, view } from '../src/game.js'
-import { rolePanel } from '../src/roles.js'
+import { rolePanel, scoutList } from '../src/roles.js'
 
 test('the active runner sees both positions in the private runner panel', () => {
   const state = newGame(() => 0.99)
@@ -40,4 +40,24 @@ test('handoff, inactive, unknown and final views render no private panel', () =>
       }
     }
   }
+})
+
+test('solo panels distinguish scouts and their boosts even at a shared station', () => {
+  const state = newGame(() => 0.99)
+  const scouts = [{ id: 10, boosts: 2 }, { id: 9, boosts: 0 }, { id: 9, boosts: 1 }]
+  const runner = { ...view(state, 'runner'), scouts }
+  const scout = { ...view(play(state, 'runner', 17), 'scout'), scouts }
+  const list = scoutList({ scouts })
+  expect(list).toContain('בלש 1 · תחנה 10 · זינוקים 2')
+  expect(list).toContain('בלש 2 · תחנה 9 · זינוקים 0')
+  expect(list).toContain('בלש 3 · תחנה 9 · זינוקים 1')
+  expect(rolePanel(runner)).toContain(list)
+  expect(rolePanel(runner)).toContain('התחנה שלך · 18')
+  const html = rolePanel(scout)
+  expect(html).toContain(list)
+  expect(html).toContain('התפקיד שלך · בלש 1')
+  expect(html).toContain('הגבעות')
+  scout.players.runner = 17
+  expect(rolePanel(scout)).toBe(html)
+  expect(html).not.toContain('17')
 })

@@ -1,6 +1,6 @@
 import { neighbors, nodes } from './map.js'
 
-// Multi-source BFS gives the shortest distance to any station in the clue zone.
+// Multi-source BFS gives the shortest distance to the closest scout or clue station.
 function distancesFrom(stations) {
   const distances = new Map(stations.map(id => [id, 0]))
   const queue = [...stations]
@@ -20,7 +20,7 @@ export function chooseMove(view) {
 
   let stations
   if (active === 'runner') {
-    stations = [view.players.scout]
+    stations = view.scouts?.map(scout => scout.id) ?? [view.players.scout]
   } else if (active === 'scout') {
     const clue = view.history.findLast(event => event.actor === 'runner')
     stations = nodes.filter(node => node.zone === clue?.zone).map(node => node.id)

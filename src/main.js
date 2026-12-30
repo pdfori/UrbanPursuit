@@ -1,5 +1,6 @@
 import './style.css'
-import { rolePanel, zoneNames } from './roles.js'
+import { playerCounts, soloSession } from './solo.js'
+import { rolePanel, scoutList, zoneNames } from './roles.js'
 import {nodes,edges} from './map.js'
 import {gameConfig} from './config.js'
 import {localSession} from './local.js'
@@ -10,16 +11,19 @@ const names = {runner:'השליח',scout:'הסייר',...zoneNames}
 const brand = '<small dir="ltr">◈ &nbsp; URBAN PURSUIT</small>'
 const titles = {runner:'השליח (הנמלט)', scout:'הסייר (הבלש)'}
 let session
+let solo
 
 function card(content) {
   app.innerHTML = `<section>${brand}${content}</section>`
 }
 function menu() {
   session = null
+  solo = null
   card(`<h1>מרדף עירוני</h1>
-    <p>שני שחקנים · מכשיר אחד · ${limit} סיבובים</p>
+    <p>משחק יחיד או שניים במכשיר אחד · ${limit} סיבובים</p>
     <p>השליח נע בסתר וחושף רק את הרובע שלו. הסייר מנסה לסיים תנועה בתחנה של השליח לפני שייגמר הסיבוב האחרון.</p>
-    <button id="start">משחק חדש</button>
+    <button id="solo">שחקן יחיד</button>
+    <button id="start">שני שחקנים</button>
     <button id="guide">איך משחקים?</button>`)
 }
 function guide() {
@@ -27,7 +31,9 @@ function guide() {
     <h1 tabindex="-1">איך משחקים?</h1>
     <h2>מטרת המשחק</h2>
     <p>🟣 השליח צריך להישאר חופשי עד סוף הסיבוב ה־${limit}. 🔵 הסייר מנצח ברגע ששניהם באותה תחנה, גם אם השליח נכנס לתחנה שלו.</p>
-    <h2>לפני שמתחילים</h2>
+    <h2>שחקן יחיד</h2>
+    <p>בחרו נמלט או בלש 1 ומספר משתתפים כולל השחקן האנושי. המחשב משלים את כל התורות האחרים. המספרים מעל התחנות הכחולות מזהים את הבלשים. בלשים יכולים לחלוק תחנה. לכל בלש יתרת זינוקים משלו.</p>
+    <h2>שני שחקנים במכשיר אחד</h2>
     <p>בחרו מי השליח ומי הסייר. הסייר מתחיל בתחנה ${scoutStart}. תחנת הפתיחה של השליח מוגרלת בסתר מבין התחנות <bdi dir="ltr">${runnerStarts.join(', ')}</bdi>.</p>
     <h2>מה עושים בכל סיבוב?</h2>
     <ol>
@@ -40,11 +46,42 @@ function guide() {
     <p>כל שורה במפה היא רובע. למעלה הנמל (1–6), באמצע השוק (7–12) ולמטה הגבעות (13–18).</p>
     <p class="example"><strong>לדוגמה,</strong> השליח נע מתחנה 1 לתחנה 2. הסייר רואה ביומן ״הנמל״, בלי מספר התחנה. אם הסייר נמצא בתחנה 3, הוא יכול לעבור לתחנה 2 בצעד רגיל ולתפוס את השליח.</p>
     </div>
-    <button id="start">משחק חדש</button>
+    <button id="solo">שחקן יחיד</button>
+    <button id="start">שני שחקנים</button>
     <button id="menu">חזרה לתפריט</button>`)
   app.querySelector('h1').focus()
 }
+function setup() {
+  card(`<h2 tabindex="-1">משחק מול המחשב</h2>
+    <p>בחרו תפקיד. סוכני הבסיס ישחקו בכל שאר התפקידים.</p>
+    <form id="setup">
+      <fieldset><legend>התפקיד שלך</legend>
+        <label><input type="radio" name="role" value="runner" checked> נמלט</label>
+        <label><input type="radio" name="role" value="scout"> בלש 1</label>
+      </fieldset>
+      <label>מספר משתתפים כולל אותך
+        <select name="count">${playerCounts.map(n =>
+          `<option value="${n}">${n} · נמלט ו${n === 2 ? 'בלש אחד' : '־'+(n-1)+' בלשים'}</option>`).join('')}</select>
+      </label>
+      <p>הנמלט מתחיל. הבלשים פועלים לפי הסדר, עם ${initialBoosts} זינוקים לכל בלש. תפיסה של אחד מהם מנצחת לקבוצה.</p>
+      <button>התחלת משחק</button>
+      <button type="button" id="menu">חזרה</button>
+    </form>`)
+  app.querySelector('h2').focus()
+  app.querySelector('form').onsubmit = event => {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    solo = { role: data.get('role'), count: Number(data.get('count')) }
+    start()
+  }
+}
+
 async function start() {
+  if (solo) {
+    session = soloSession(solo.role, solo.count)
+    board(session.read())
+    return
+  }
   session = localSession()
   pass(await session.read())
 }
@@ -65,12 +102,14 @@ function map(state) {
   const showRunner = state.winner || state.active === 'runner'
   const stops = nodes.map(({id,x,y,zone}) => {
     const move = state.moves.find(m => m.id === id)
-    const role = state.players.scout === id ? 'scout' : showRunner && state.players.runner === id ? 'runner' : ''
+    const badges = state.scouts?.flatMap((s, i) => s.id === id ? [i + 1] : []) ?? []
+    const role = badges.length || state.players.scout === id ? 'scout' : showRunner && state.players.runner === id ? 'runner' : ''
     const kind = move ? (move.boost ? 'boost' : 'step') : ''
     const action = move ? `role="button" tabindex="0" data-id="${id}"` : ''
     return `<g transform="translate(${x} ${y})" class="${role} ${kind}" ${action}
-      aria-label="${names[zone]} ${id} ${role ? names[role] : ''} ${move?.boost ? 'זינוק' : ''}">
-      <circle r="21"/><text y="6">${id}</text></g>`
+      aria-label="${names[zone]} ${id} ${badges.length ? 'בלש '+badges.join(', ') : names[role] || ''} ${move?.boost ? 'זינוק' : ''}">
+      <circle r="21"/><text y="6">${id}</text>
+      ${badges.length ? `<text class="badge" y="-26">${badges.join('·')}</text>` : ''}</g>`
   })
   return `<svg viewBox="0 0 660 410" aria-label="מפת העיר">
     <path d="M0 130 Q165 95 330 132 T660 121 V263 Q480 300 300 270 T0 264Z"/>
@@ -78,16 +117,16 @@ function map(state) {
 }
 
 function board(state) {
-  const {players,winner,active,round,boosts,history} = state
+  const {players,winner,active,round,history} = state
   const events = history.slice().reverse().map(e =>
-    `<li>${e.round} · ${names[e.actor]} — ${e.actor === 'runner' ? names[e.zone] : 'תחנה '+e.id+(e.boost?' בזינוק':'')}</li>`)
+    `<li>${e.round} · ${e.scoutIndex == null ? names[e.actor] : 'בלש '+(e.scoutIndex+1)} — ${e.actor === 'runner' ? names[e.zone] : 'תחנה '+e.id+(e.boost?' בזינוק':'')}</li>`)
   const panel = winner
     ? `<div class="role-panel"><h3>המשחק הסתיים</h3>
-      <p>השליח בתחנה ${players.runner}</p><p>הסייר בתחנה ${players.scout}</p>
-      <p>זינוקים שנותרו לסייר · ${boosts}</p></div>`
+      <p>השליח בתחנה ${players.runner}</p>${scoutList(state)}</div>`
     : rolePanel(state)
+  const result = solo && winner === 'scout' ? 'ניצחון לצד הבלשים' : names[winner]+' ניצח!'
   app.innerHTML = `<header>${brand}<button id="start">התחלה מחדש</button><button id="menu">תפריט</button></header>
-    <article class="${winner ? 'finished' : active+'-turn'}"><div><h2 tabindex="-1">${winner ? names[winner]+' ניצח!' : 'תור '+titles[active]} · סיבוב ${round}/${limit}</h2>
+    <article class="${winner ? 'finished' : active+'-turn'}"><div><h2 tabindex="-1">${winner ? result : 'תור '+titles[active]} · סיבוב ${round}/${limit}</h2>
     ${map(state)}
     <p>מלמעלה למטה, שש תחנות בכל רובע — הנמל, השוק, הגבעות</p></div>
     <aside>${panel}
@@ -96,8 +135,9 @@ function board(state) {
   for (const target of app.querySelectorAll('[data-id]')) {
     target.onclick = async () => {
       app.replaceChildren()
-      const next = await session.move(active,Number(target.dataset.id))
-      if (next.winner) board(next)
+      const id = Number(target.dataset.id)
+      const next = solo ? session.move(id) : await session.move(active, id)
+      if (solo || next.winner) board(next)
       else pass(next)
     }
     target.onkeydown = event => {
@@ -109,6 +149,7 @@ function board(state) {
   }
 }
 app.onclick = event => {
+  if (event.target.id === 'solo') setup()
   if (event.target.id === 'guide') guide()
   if (event.target.id === 'start') start()
   if (event.target.id === 'menu') menu()
