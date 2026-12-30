@@ -1,10 +1,11 @@
+import {gameConfig} from './config.js'
 import {neighbors,nodes} from './map.js'
 import {createPlayers} from './players.js'
 import {finishTurn} from './turns.js'
 
 export function newGame(random = Math.random) {
   return {players:createPlayers(random), active:'runner', round:1,
-    boosts:2, history:[], winner:null}
+    boosts:gameConfig.initialBoosts, history:[], winner:null}
 }
 
 export function moves(state, actor) {

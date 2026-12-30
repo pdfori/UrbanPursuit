@@ -1,5 +1,6 @@
+import {gameConfig} from './config.js'
 import {roles} from './players.js'
-export const limit = 8
+export const limit = gameConfig.roundLimit
 export function finishTurn(state) {
   const {runner,scout} = state.players
   if (runner === scout) state.winner = 'scout'
