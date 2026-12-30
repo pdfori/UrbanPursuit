@@ -18,7 +18,8 @@ test('a fresh host resumes a private handoff and keeps the saved turn independen
   expect(scout).not.toHaveProperty('privateRoute')
   expect(scout.history.at(-1)).toEqual({ actor: 'runner', round: 2, zone: 'market' })
 
-  await expect(resumed.session.move('runner', 9)).rejects.toThrow()
+  await expect(resumed.session.move('runner', 9)).rejects.toMatchObject({ code: 'WRONG_TURN' })
+  await expect(resumed.session.move('scout', 3)).rejects.toMatchObject({ code: 'INVALID_TARGET' })
   expect(resumed.save()).toBe(snapshot)
   const end = await resumed.session.move('scout', 8)
   expect(end.winner).toBe('scout')
@@ -26,7 +27,8 @@ test('a fresh host resumes a private handoff and keeps the saved turn independen
   expect(await original.session.move('scout', 8)).toEqual(end)
   const finished = localHost(resumed.save())
   expect(await finished.session.read()).toEqual(end)
-  await expect(finished.session.move('scout', 9)).rejects.toThrow()
+  await expect(finished.session.move('scout', 9)).rejects.toMatchObject({ code: 'GAME_OVER' })
+  expect(finished.save()).toBe(resumed.save())
 })
 
 test('the host rejects incompatible rules, illegal moves and moves after capture', () => {

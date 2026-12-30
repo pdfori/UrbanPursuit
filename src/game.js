@@ -21,9 +21,19 @@ export function moves(state, actor) {
   return [...targets].map(id => ({id, boost:!steps.includes(id)}))
 }
 
+export class MoveError extends Error {
+  constructor(code) {
+    super('Invalid move')
+    this.name = 'MoveError'
+    this.code = code
+  }
+}
+
 export function play(state,actor,id) {
+  if (state.winner) throw new MoveError('GAME_OVER')
+  if (actor !== state.active) throw new MoveError('WRONG_TURN')
   const move = moves(state,actor).find(m => m.id === id)
-  if (!move) throw new Error('Invalid move')
+  if (!move) throw new MoveError('INVALID_TARGET')
   const next = structuredClone(state)
   next.players[actor] = id
   if (actor === 'runner') next.privateRoute.push(id)
