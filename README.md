@@ -20,5 +20,6 @@ npm.cmd run dev
 ## מדריך לצוות
 
 קראו תחילה את [המחקר](docs/RESEARCH.md), [הדרישות](docs/REQUIREMENTS.md) ו[הארכיטקטורה](docs/ARCHITECTURE.md).
+לשילוב המנוע ראו את [ממשק המנוע ודוגמת הרצה](docs/ENGINE_API.md).
 לתכנון ראו [החלטות](docs/DECISIONS.md), [מפת דרכים](docs/ROADMAP.md) ו[משימות](docs/TASKS.md).
 לפני שינוי עברו על [הוראות העבודה](AGENTS.md), [תוכנית הבדיקות](docs/TEST_PLAN.md) ו[יומן השינויים](docs/CHANGELOG.md).
