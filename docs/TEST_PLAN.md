@@ -32,3 +32,5 @@ T14 — הריצו `npm.cmd test -- tests/roles.test.js`. ב־Chrome נבדקו 
 T15 — הריצו `npm.cmd test -- tests/baseline.test.js tests/baseline-game.test.js`. בדקו חוקיות, פרטיות, שוויון בין יעדים ושחזור רצף זהה פעמיים מכל פתיחה. בהרצה הראשונה הנמלט שרד שמונה סיבובים בכל ארבע הפתיחות. הבלש חזר בין 8 ל־2 או בין 8 ל־14. זו תצפית על שתי מדיניות קבועות בלבד.
 
 T15a — הריצו `npm.cmd test -- tests/solo.test.js tests/roles.test.js tests/baseline.test.js`. ב־Chrome נבדקו כל עשרת שילובי התפקיד והכמות עד לסיום, הסתרה, התחלה מחדש וחזרה למשחק משותף ברוחב 518 ו־1256 פיקסלים.
+
+T16 — הריצו `npm.cmd test -- tests/validate.test.js` ואחר כך `node scripts/report.js docs/t16` לאימות כל 216 התשובות מול היעדים החוקיים.
