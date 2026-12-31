@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { validate } from '../scripts/validate.js'
+import { validate } from '../src/validate.js'
 import { newGame, play, view } from '../src/game.js'
 
 const start = newGame(() => 0)

@@ -1,3 +1,4 @@
+import { decide } from './agent.js'
 import { chooseMove } from './baseline.js'
 import { gameConfig } from './config.js'
 import { newGame, play, view } from './game.js'
@@ -6,7 +7,7 @@ import { roles } from './players.js'
 const scoutStarts = [gameConfig.scoutStart, 9, 11, 8, 12]
 export const playerCounts = Object.freeze(scoutStarts.map((_, index) => index + 2))
 
-export function soloSession(role, count, random = Math.random) {
+function game(role, count, random = Math.random) {
   if (!roles.includes(role)) throw new RangeError('Invalid role')
   if (!playerCounts.includes(count)) throw new RangeError('Invalid player count')
 
@@ -52,23 +53,66 @@ export function soloSession(role, count, random = Math.random) {
     state = next
   }
 
-  function runAgents() {
-    while (!state.winner && (state.active !== role || scoutIndex !== 0)) {
-      advance(chooseMove(readFor(state.active, scoutIndex)))
+  return {
+    advance,
+    read: () => readFor(role, 0),
+    agentView() {
+      if (state.winner || (state.active === role && scoutIndex === 0)) return null
+      return readFor(state.active, scoutIndex)
     }
   }
+}
 
-  function read() {
-    return readFor(role, 0)
+export function soloSession(role, count, random) {
+  const match = game(role, count, random)
+  function runAgents() {
+    let input
+    while ((input = match.agentView())) match.advance(chooseMove(input))
+    return match.read()
   }
-
   runAgents()
   return {
-    read,
+    read: match.read,
     move(id) {
-      advance(id)
-      runAgents()
-      return read()
+      match.advance(id)
+      return runAgents()
     }
+  }
+}
+
+export function llmSession(role, count, options = {}) {
+  const match = game(role, count, options.random)
+  const controller = new AbortController()
+  const { signal } = controller
+  let busy = false
+  let started = false
+
+  async function run(start, id) {
+    signal.throwIfAborted()
+    if (busy || start === started) throw new Error('Unexpected turn')
+    busy = true
+    try {
+      if (!start) match.advance(id)
+      started = true
+      const decisions = []
+      let input
+      while ((input = match.agentView())) {
+        const { id, source, reason } = await decide(input, {
+          request: options.request, timeoutMs: options.timeoutMs ?? 10000, signal
+        })
+        signal.throwIfAborted()
+        match.advance(id)
+        decisions.push({ source, reason })
+      }
+      return { ...match.read(), decisions }
+    } finally {
+      busy = false
+    }
+  }
+
+  return {
+    start: () => run(true),
+    move: id => run(false, id),
+    cancel: () => controller.abort()
   }
 }

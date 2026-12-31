@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { scenarios } from './scenarios.js'
-import { validate } from './validate.js'
+import { validate } from '../src/validate.js'
 
 const cases = scenarios()
 assert.equal(cases.length, 24)

@@ -1,5 +1,5 @@
 import './style.css'
-import { playerCounts, soloSession } from './solo.js'
+import { playerCounts, soloSession, llmSession } from './solo.js'
 import { rolePanel, scoutList, zoneNames } from './roles.js'
 import {nodes,edges} from './map.js'
 import {gameConfig} from './config.js'
@@ -10,6 +10,7 @@ const app = document.querySelector('#app')
 const names = {runner:'השליח',scout:'הסייר',...zoneNames}
 const brand = '<small dir="ltr">◈ &nbsp; URBAN PURSUIT</small>'
 const titles = {runner:'השליח (הנמלט)', scout:'הסייר (הבלש)'}
+const localModel = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 let session
 let solo
 
@@ -17,6 +18,7 @@ function card(content) {
   app.innerHTML = `<section>${brand}${content}</section>`
 }
 function menu() {
+  session?.cancel?.()
   session = null
   solo = null
   card(`<h1>מרדף עירוני</h1>
@@ -53,11 +55,16 @@ function guide() {
 }
 function setup() {
   card(`<h2 tabindex="-1">משחק מול המחשב</h2>
-    <p>בחרו תפקיד. סוכני הבסיס ישחקו בכל שאר התפקידים.</p>
+    <p>בחרו תפקיד וסוג יריב לכל יתר המשתתפים.</p>
     <form id="setup">
       <fieldset><legend>התפקיד שלך</legend>
         <label><input type="radio" name="role" value="runner" checked> נמלט</label>
         <label><input type="radio" name="role" value="scout"> בלש 1</label>
+      </fieldset>
+      <fieldset><legend>מי משחק מולך?</legend>
+        <label><input type="radio" name="agent" value="llm" ${localModel ? 'checked' : 'disabled'}> Qwen מקומי</label>
+        <label><input type="radio" name="agent" value="baseline" ${localModel ? '' : 'checked'}> סוכן בסיס</label>
+        <p>${localModel ? 'אם המודל לא זמין, מחזיר תשובה פסולה או לא עונה תוך 10 שניות, סוכן הבסיס יבחר את המהלך.' : 'Qwen זמין בשרת הפיתוח המקומי בלבד.'}</p>
       </fieldset>
       <label>מספר משתתפים כולל אותך
         <select name="count">${playerCounts.map(n =>
@@ -71,12 +78,30 @@ function setup() {
   app.querySelector('form').onsubmit = event => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    solo = { role: data.get('role'), count: Number(data.get('count')) }
+    solo = { agent: localModel ? data.get('agent') : 'baseline', role: data.get('role'), count: Number(data.get('count')) }
     start()
   }
 }
 
+async function waitForAgents(current, action) {
+  card(`<h2 role="status">ממתינים לסוכנים…</h2>
+    <p>כל משתתף בוחר מהלך בתורו. טעינת המודל בפעם הראשונה עשויה לקחת כמה שניות.</p>
+    <button id="menu">חזרה לתפריט</button>`)
+  try {
+    const state = await action()
+    if (session === current) board(state)
+  } catch {
+    if (session !== current) return
+    card('<p role="alert">לא ניתן להמשיך במשחק.</p><button id="menu">חזרה לתפריט</button>')
+  }
+}
+
 async function start() {
+  session?.cancel?.()
+  if (solo?.agent === 'llm') {
+    session = llmSession(solo.role, solo.count)
+    return waitForAgents(session, session.start)
+  }
   if (solo) {
     session = soloSession(solo.role, solo.count)
     board(session.read())
@@ -120,6 +145,12 @@ function board(state) {
   const {players,winner,active,round,history} = state
   const events = history.slice().reverse().map(e =>
     `<li>${e.round} · ${e.scoutIndex == null ? names[e.actor] : 'בלש '+(e.scoutIndex+1)} — ${e.actor === 'runner' ? names[e.zone] : 'תחנה '+e.id+(e.boost?' בזינוק':'')}</li>`)
+  const fallbacks = state.decisions?.filter(d => d.source === 'baseline') ?? []
+  const status = !state.decisions ? '' : fallbacks.length
+    ? `<p role="status">סוכן בסיס החליף את המודל ב־${fallbacks.length} מהלכים עקב ${fallbacks.map(d =>
+      d.reason === 'timeout' ? 'חריגה בזמן' : d.reason === 'unavailable' ? 'חוסר זמינות' : 'תשובה לא תקינה'
+    ).filter((v, i, a) => a.indexOf(v) === i).join(' / ')}.</p>`
+    : '<p>סוכנים · Qwen מקומי</p>'
   const panel = winner
     ? `<div class="role-panel"><h3>המשחק הסתיים</h3>
       <p>השליח בתחנה ${players.runner}</p>${scoutList(state)}</div>`
@@ -129,13 +160,14 @@ function board(state) {
     <article class="${winner ? 'finished' : active+'-turn'}"><div><h2 tabindex="-1">${winner ? result : 'תור '+titles[active]} · סיבוב ${round}/${limit}</h2>
     ${map(state)}
     <p>מלמעלה למטה, שש תחנות בכל רובע — הנמל, השוק, הגבעות</p></div>
-    <aside>${panel}
+    <aside>${panel}${status}
     <h3>יומן ציבורי</h3><ul>${events.join('') || '<li>המרדף התחיל</li>'}</ul></aside></article>`
   app.querySelector('h2').focus()
   for (const target of app.querySelectorAll('[data-id]')) {
     target.onclick = async () => {
       app.replaceChildren()
       const id = Number(target.dataset.id)
+      if (solo?.agent === 'llm') return waitForAgents(session, () => session.move(id))
       const next = solo ? session.move(id) : await session.move(active, id)
       if (solo || next.winner) board(next)
       else pass(next)

@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { edges } from '../src/map.js'
 import { scenarios } from './scenarios.js'
-import { validate } from './validate.js'
+import { validate } from '../src/validate.js'
 
 const dir = resolve(process.argv[2])
 const plain = process.argv[3] === '--plain'
