@@ -54,3 +54,15 @@ aside ul {margin-top:8px}
   .arrived circle {animation:arrival .65s ease-out}
   @keyframes arrival {from {stroke:#fff;stroke-width:10} to {stroke-width:3}}
 }
+.counter {display:flex;align-items:center;justify-content:center;gap:18px;margin:12px auto 24px}
+.counter output {font:bold 38px Arial;min-width:1.2em}
+.counter button {width:48px;height:48px;padding:0;font-size:26px}
+.counter button:disabled {opacity:.35;cursor:default}
+section:has(#setup) {width:min(100%,660px);padding:clamp(16px,3vw,36px)}
+#setup h2 {margin:12px 0}
+#setup p {font-size:16px;color:#bed7e3}
+.player-row {display:grid;grid-template-columns:minmax(0,2fr) minmax(96px,1fr);text-align:start;gap:12px;border-top:1px solid #365464}
+#setup .player-row label {min-width:0;padding:8px 0;font-size:16px}
+#setup .player-row input,#setup .player-row select {display:block;width:100%;margin:4px 0;background:#0b1c2c;border:1px solid #507084;border-radius:10px;color:white;font:inherit;padding:10px}
+bdi {overflow-wrap:anywhere}
+#setup input::placeholder {color:#95adb9}

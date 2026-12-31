@@ -32,7 +32,7 @@ test('the scout sees the latest clue without the exact runner position', () => {
 
 test('handoff, inactive, unknown and final views render no private panel', () => {
   const first = play(newGame(() => 0), 'runner', 2)
-  const last = play(play(first, 'scout', 3), 'runner', 3)
+  const last = play(play(play(first, 'scout', 3), 'runner', 8), 'scout', 8)
   for (const state of [newGame(() => 0), first, last]) {
     for (const viewer of [undefined, 'unknown', 'runner', 'scout']) {
       if (state.winner || viewer !== state.active) {

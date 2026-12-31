@@ -61,9 +61,9 @@ test('each automated scout sees only the public clue and its legal choices', () 
     expect(input.history[0]).toStrictEqual({ round: 1, actor: 'runner', zone: 'harbor' })
   }
   expect(after.scouts[1].id).toBe(3)
-  const end = session.move(3)
-  expect(end.winner).toBe('scout')
-  expect(end.history).toHaveLength(4)
+  expect(() => session.move(3)).toThrow('Invalid move')
+  expect(() => session.move(4)).toThrow('Invalid move')
+  expect(session.read()).toStrictEqual(after)
   expect(chooseMove).toHaveBeenCalledTimes(2)
 })
 

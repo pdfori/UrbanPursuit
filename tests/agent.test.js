@@ -81,7 +81,7 @@ test('cancelling a game rejects pending work even when the model ignores abort',
 
 test('handoff and finished views never request a decision', async () => {
   const request = vi.fn()
-  const finish = play(play(play(start, 'runner', 2), 'scout', 3), 'runner', 3)
+  const finish = play(play(play(play(start, 'runner', 2), 'scout', 3), 'runner', 8), 'scout', 8)
   expect(await decide(view(start), { request })).toBeNull()
   expect(await decide(view(finish, 'runner'), { request })).toBeNull()
   expect(request).not.toHaveBeenCalled()

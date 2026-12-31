@@ -39,10 +39,11 @@ test('boost costs one and requires stock',()=>{
   expect(()=>play({...second(),boosts:0},'scout',3)).toThrow()
   expect(moves(second(),'scout').some(m=>m.id===10)).toBe(false)
 })
-test('collision on runner turn ends play',()=>{
-  const end = play({...initial(),players:{runner:4,scout:10}},'runner',10)
-  expect(end.winner).toBe('scout')
-  expect(()=>play(end,'scout',4)).toThrow()
+test('runner cannot enter a scout station', () => {
+  const state = { ...initial(), players: { runner: 4, scout: 10 } }
+  expect(moves(state, 'runner').map(m => m.id)).not.toContain(10)
+  expect(() => play(state, 'runner', 10)).toThrow('Invalid move')
+  expect(state.winner).toBeNull()
 })
 test('last capture takes precedence over survival',()=>{
   const s = {...second(),round:8,players:{runner:4,scout:10}}

@@ -69,7 +69,8 @@ test.each(['runner', 'scout'])('all viewers see final positions but no route aft
     state = play(state, 'runner', round % 2 ? 2 : 1)
     if (winner === 'scout') {
       state = play(state, 'scout', 3)
-      state = play(state, 'runner', 3)
+      state = play(state, 'runner', 8)
+      state = play(state, 'scout', 8)
       break
     }
     state = play(state, 'scout', round % 2 ? 9 : 10)

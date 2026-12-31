@@ -18,9 +18,8 @@ export function moves(state, actor) {
     steps.flatMap(neighbors).forEach(id => targets.add(id))
     targets.delete(origin)
   }
-  if (actor === 'scout') {
-    for (const id of state.occupiedScouts ?? []) targets.delete(id)
-  }
+  targets.delete(state.players.scout)
+  for (const id of state.occupiedScouts ?? []) targets.delete(id)
   return [...targets].map(id => ({id, boost:!steps.includes(id)}))
 }
 

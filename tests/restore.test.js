@@ -57,3 +57,12 @@ test('malformed, incomplete and unsupported snapshots are rejected', () => {
     expect(() => restoreGame(invalid)).toThrow()
   }
 })
+
+test('legacy snapshots must still obey the current movement rules', () => {
+  const saved = JSON.parse(saveGame(newGame(() => 0)))
+  expect(saved.version).toBe(2)
+  const old = { ...saved, version: 1, targets: [2, 3] }
+  expect(restoreGame(JSON.stringify(old)).round).toBe(2)
+  old.targets.push(3)
+  expect(() => restoreGame(JSON.stringify(old))).toThrow('Invalid game snapshot')
+})

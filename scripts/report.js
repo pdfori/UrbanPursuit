@@ -17,15 +17,17 @@ for (const mode of ['attempts', 'plain', 'schema']) {
     const { name, view } = cases[index % cases.length]
     assert.equal(row.name, name)
     assert.equal(row.trial, 1 + Math.floor(index / cases.length))
-    assert.deepEqual(row.legal, view.moves.map(move => move.id))
+    // T16 allowed entering the scout station. Use the recorded legal list for historical runs.
+    assert.deepEqual(row.legal.filter(id => id !== view.players.scout), view.moves.map(move => move.id))
+    const archived = { moves: row.legal.map(id => ({ id })) }
     if (!['timeout', 'runtime_error'].includes(row.status)) {
-      const result = validate(row.text, view)
+      const result = validate(row.text, archived)
       assert.equal(result.status, row.status)
       assert.equal(result.id, row.id)
     }
     counts[row.status] = (counts[row.status] ?? 0) + 1
     const wrapped = row.text?.match(/^`{3}json\s*([^\n]+)\s*`{3}$/)
-    if (wrapped && validate(wrapped[1], view).status === 'ok') fencedLegal++
+    if (wrapped && validate(wrapped[1], archived).status === 'ok') fencedLegal++
     if (row.status === 'ok' && row.id === view.players.scout) selfCapture++
   }
   const times = rows.map(row => row.ms).sort((a, b) => a - b)

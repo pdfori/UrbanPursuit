@@ -1,16 +1,22 @@
 import { decide } from './agent.js'
 import { chooseMove } from './baseline.js'
 import { gameConfig } from './config.js'
-import { newGame, play, view } from './game.js'
+import { moves, newGame, play, view } from './game.js'
 import { roles } from './players.js'
 
 const scoutStarts = [gameConfig.scoutStart, 9, 11, 8, 12]
 export const playerCounts = Object.freeze(scoutStarts.map((_, index) => index + 2))
 
-function game(role, count, random = Math.random) {
+function game(role, count, random = Math.random, localSeats = [role === 'runner' ? 0 : 1]) {
   if (!roles.includes(role)) throw new RangeError('Invalid role')
   if (!playerCounts.includes(count)) throw new RangeError('Invalid player count')
 
+  // Seat zero is the runner. Scout seats are numbered from one.
+  const humans = new Set(localSeats)
+  if (!humans.size || localSeats.some(n => !Number.isInteger(n) || n < 0 || n >= count)) {
+    throw new RangeError('Invalid local seats')
+  }
+  const seat = () => state.active === 'runner' ? 0 : scoutIndex + 1
   let state = newGame(random)
   const scouts = scoutStarts.slice(0, count - 1).map(id => ({ id, boosts: gameConfig.initialBoosts }))
   let scoutIndex = 0
@@ -32,12 +38,7 @@ function game(role, count, random = Math.random) {
 
   function advance(id) {
     const next = play(position(scoutIndex), state.active, id)
-    if (state.active === 'runner') {
-      if (scouts.some(scout => scout.id === id)) {
-        next.winner = 'scout'
-        next.active = 'runner'
-      }
-    } else {
+    if (state.active === 'scout') {
       scouts[scoutIndex] = { id, boosts: next.boosts }
       next.history.at(-1).scoutIndex = scoutIndex
       // Only the last scout closes a round. Capture always ends it immediately.
@@ -51,21 +52,28 @@ function game(role, count, random = Math.random) {
       }
     }
     state = next
+    if (!state.winner && state.active === 'runner' && !moves(position(0), 'runner').length) {
+      state.winner = 'scout'
+    }
   }
 
   return {
     advance,
-    read: () => readFor(role, 0),
+    read() {
+      const result = readFor(state.active, scoutIndex)
+      if (localSeats.length > 1 || localSeats[0] > 1) result.seat = seat()
+      return result
+    },
     waitingView() {
       const result = readFor(undefined, 0)
-      if (role === 'runner') result.players.runner = state.players.runner
+      if (humans.size === 1 && humans.has(0)) result.players.runner = state.players.runner
       result.thinking = state.active === 'runner' ? 'runner' : scoutIndex + 1
       return result
     },
     agentView() {
       if (state.winner) return null
       const input = readFor(state.active, scoutIndex)
-      if (state.active === role && scoutIndex === 0 && input.moves.length) return null
+      if (humans.has(seat()) && input.moves.length) return null
       return input
     }
   }
@@ -103,7 +111,7 @@ function pause(ms, signal) {
 }
 
 export function liveSession(role, count, options = {}) {
-  const match = game(role, count, options.random)
+  const match = game(role, count, options.random, options.localSeats)
   const controller = new AbortController()
   const { signal } = controller
   let busy = false

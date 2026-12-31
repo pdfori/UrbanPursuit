@@ -2,7 +2,7 @@ import { gameConfig } from './config.js'
 import { newGame, play } from './game.js'
 
 // Bump the version if map topology or move semantics change.
-const version = 1
+const version = 2
 const rules = JSON.stringify(gameConfig)
 
 // Private engine data. Never return a snapshot as a player view.
@@ -21,7 +21,7 @@ export function restoreGame(json) {
     const { start, targets } = data
     const { runnerStarts, roundLimit } = gameConfig
     const index = runnerStarts.indexOf(start)
-    if (data.version !== version || data.rules !== rules ||
+    if (![1, version].includes(data.version) || data.rules !== rules ||
         Object.keys(data).length !== 4 || index < 0 ||
         !Array.isArray(targets) || targets.length > roundLimit * 2) {
       throw new Error()

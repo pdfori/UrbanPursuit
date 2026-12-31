@@ -33,7 +33,8 @@ test.each(['runner', 'scout'])('game over takes priority after a %s win', winner
   if (winner === 'scout') {
     state = play(state, 'runner', 2)
     state = play(state, 'scout', 3)
-    state = play(state, 'runner', 3)
+    state = play(state, 'runner', 8)
+    state = play(state, 'scout', 8)
   } else {
     for (let round = 1; round <= limit; round++) {
       state = play(state, 'runner', round % 2 ? 2 : 1)

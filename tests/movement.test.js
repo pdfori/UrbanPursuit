@@ -34,7 +34,7 @@ test.each(nodes.map(node => node.id))('movement and costs from station %i', orig
         const steps = distance.get(id)
         const boost = steps === 2 && active === 'scout' && boosts > 0
         const context = active + ' to ' + id + ' with ' + boosts + ' boosts'
-        if (steps !== 1 && !boost) {
+        if ((steps !== 1 && !boost) || (active === 'runner' && id === other)) {
           expect(() => play(state, active, id), context).toThrow('Invalid move')
           continue
         }
