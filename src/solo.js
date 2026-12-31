@@ -18,7 +18,7 @@ function game(role, count, random = Math.random) {
   // Project the acting scout into the two-role engine for movement and visibility.
   function position(index) {
     const { id, boosts } = scouts[index]
-    return { ...state, players: { runner: state.players.runner, scout: id }, boosts }
+    return { ...state, occupiedScouts: scouts.map(s => s.id), players: { runner: state.players.runner, scout: id }, boosts }
   }
 
   function readFor(actor, index) {
@@ -56,9 +56,17 @@ function game(role, count, random = Math.random) {
   return {
     advance,
     read: () => readFor(role, 0),
+    waitingView() {
+      const result = readFor(undefined, 0)
+      if (role === 'runner') result.players.runner = state.players.runner
+      result.thinking = state.active === 'runner' ? 'runner' : scoutIndex + 1
+      return result
+    },
     agentView() {
-      if (state.winner || (state.active === role && scoutIndex === 0)) return null
-      return readFor(state.active, scoutIndex)
+      if (state.winner) return null
+      const input = readFor(state.active, scoutIndex)
+      if (state.active === role && scoutIndex === 0 && input.moves.length) return null
+      return input
     }
   }
 }
@@ -80,7 +88,21 @@ export function soloSession(role, count, random) {
   }
 }
 
-export function llmSession(role, count, options = {}) {
+function pause(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    }, ms)
+    function abort() {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', abort, { once: true })
+  })
+}
+
+export function liveSession(role, count, options = {}) {
   const match = game(role, count, options.random)
   const controller = new AbortController()
   const { signal } = controller
@@ -97,12 +119,15 @@ export function llmSession(role, count, options = {}) {
       const decisions = []
       let input
       while ((input = match.agentView())) {
-        const { id, source, reason } = await decide(input, {
-          request: options.request, timeoutMs: options.timeoutMs ?? 10000, signal
-        })
+        options.onTurn?.({ ...match.waitingView(), decisions: [...decisions] })
         signal.throwIfAborted()
-        match.advance(id)
-        decisions.push({ source, reason })
+        const choice = !input.moves.length ? null : options.agent === 'baseline'
+          ? { id: chooseMove(input), source: 'baseline', reason: null }
+          : decide(input, { request: options.request, timeoutMs: options.timeoutMs ?? 10000, signal })
+        const [result] = await Promise.all([choice, pause(options.delay ?? 1000, signal)])
+        signal.throwIfAborted()
+        match.advance(result?.id ?? null)
+        if (result) decisions.push({ source: result.source, reason: result.reason })
       }
       return { ...match.read(), decisions }
     } finally {
@@ -115,4 +140,9 @@ export function llmSession(role, count, options = {}) {
     move: id => run(false, id),
     cancel: () => controller.abort()
   }
+}
+
+// Headless callers do not need the board's display interval.
+export function llmSession(role, count, options = {}) {
+  return liveSession(role, count, { delay: 0, ...options })
 }

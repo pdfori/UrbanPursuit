@@ -36,3 +36,5 @@ T15a — הריצו `npm.cmd test -- tests/solo.test.js tests/roles.test.js test
 T16 — הריצו `npm.cmd test -- tests/validate.test.js` ואחר כך `node scripts/report.js docs/t16` לאימות כל 216 התשובות מול היעדים החוקיים.
 
 T17 — הריצו `npm.cmd test -- tests/agent.test.js tests/llm-session.test.js tests/validate.test.js`. ב־Chrome נבדקו שני התפקידים בשלושה משתתפים מול מודל מקומי ומול תיקיית מודל חסרה. בדקו חזרה לתפריט בזמן המתנה, היעדר חשיפה בתצוגת הבלש והודעת גיבוי כשהמודל חסר. בדיקות אוטומטיות מדמות תשובה מאוחרת, יעד לא חוקי וביטול.
+
+הריצו `npm.cmd test -- tests/live.test.js`. ב־Chrome בדקו עם שני סוגי הסוכנים שהמפה נשארת גלויה, היומן מתעדכן בנפרד לכל תור, חולפת לפחות שנייה לכל סוכן והבלשים מגיעים לתחנות נפרדות.

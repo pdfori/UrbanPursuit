@@ -1,5 +1,5 @@
 import './style.css'
-import { playerCounts, soloSession, llmSession } from './solo.js'
+import { playerCounts, liveSession } from './solo.js'
 import { rolePanel, scoutList, zoneNames } from './roles.js'
 import {nodes,edges} from './map.js'
 import {gameConfig} from './config.js'
@@ -34,7 +34,7 @@ function guide() {
     <h2>מטרת המשחק</h2>
     <p>🟣 השליח צריך להישאר חופשי עד סוף הסיבוב ה־${limit}. 🔵 הסייר מנצח ברגע ששניהם באותה תחנה, גם אם השליח נכנס לתחנה שלו.</p>
     <h2>שחקן יחיד</h2>
-    <p>בחרו נמלט או בלש 1 ומספר משתתפים כולל השחקן האנושי. המחשב משלים את כל התורות האחרים. המספרים מעל התחנות הכחולות מזהים את הבלשים. בלשים יכולים לחלוק תחנה. לכל בלש יתרת זינוקים משלו.</p>
+    <p>בחרו נמלט או בלש 1 ומספר משתתפים כולל השחקן האנושי. המחשב משלים את כל התורות האחרים. המספרים מעל התחנות הכחולות מזהים את הבלשים. אין לנחות בתחנה של בלש אחר. בלש חסום מדלג על תורו. לכל בלש יתרת זינוקים משלו.</p>
     <h2>שני שחקנים במכשיר אחד</h2>
     <p>בחרו מי השליח ומי הסייר. הסייר מתחיל בתחנה ${scoutStart}. תחנת הפתיחה של השליח מוגרלת בסתר מבין התחנות <bdi dir="ltr">${runnerStarts.join(', ')}</bdi>.</p>
     <h2>מה עושים בכל סיבוב?</h2>
@@ -84,9 +84,6 @@ function setup() {
 }
 
 async function waitForAgents(current, action) {
-  card(`<h2 role="status">ממתינים לסוכנים…</h2>
-    <p>כל משתתף בוחר מהלך בתורו. טעינת המודל בפעם הראשונה עשויה לקחת כמה שניות.</p>
-    <button id="menu">חזרה לתפריט</button>`)
   try {
     const state = await action()
     if (session === current) board(state)
@@ -98,14 +95,9 @@ async function waitForAgents(current, action) {
 
 async function start() {
   session?.cancel?.()
-  if (solo?.agent === 'llm') {
-    session = llmSession(solo.role, solo.count)
-    return waitForAgents(session, session.start)
-  }
   if (solo) {
-    session = soloSession(solo.role, solo.count)
-    board(session.read())
-    return
+    session = liveSession(solo.role, solo.count, { agent: solo.agent, onTurn: board })
+    return waitForAgents(session, session.start)
   }
   session = localSession()
   pass(await session.read())
@@ -124,14 +116,17 @@ function map(state) {
     const from = nodes[a-1], to = nodes[b-1]
     return `<line x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}"/>`
   })
-  const showRunner = state.winner || state.active === 'runner'
+  const showRunner = state.winner || state.active === 'runner' || solo?.role === 'runner'
+  const latest = state.history.at(-1)
   const stops = nodes.map(({id,x,y,zone}) => {
     const move = state.moves.find(m => m.id === id)
     const badges = state.scouts?.flatMap((s, i) => s.id === id ? [i + 1] : []) ?? []
     const role = badges.length || state.players.scout === id ? 'scout' : showRunner && state.players.runner === id ? 'runner' : ''
+    const pulse = solo && !latest?.skipped && latest &&
+      (latest.actor === 'scout' ? latest.id === id : role === 'runner')
     const kind = move ? (move.boost ? 'boost' : 'step') : ''
     const action = move ? `role="button" tabindex="0" data-id="${id}"` : ''
-    return `<g transform="translate(${x} ${y})" class="${role} ${kind}" ${action}
+    return `<g transform="translate(${x} ${y})" class="${role} ${kind}${pulse ? ' arrived' : ''}" ${action}
       aria-label="${names[zone]} ${id} ${badges.length ? 'בלש '+badges.join(', ') : names[role] || ''} ${move?.boost ? 'זינוק' : ''}">
       <circle r="21"/><text y="6">${id}</text>
       ${badges.length ? `<text class="badge" y="-26">${badges.join('·')}</text>` : ''}</g>`
@@ -144,32 +139,39 @@ function map(state) {
 function board(state) {
   const {players,winner,active,round,history} = state
   const events = history.slice().reverse().map(e =>
-    `<li>${e.round} · ${e.scoutIndex == null ? names[e.actor] : 'בלש '+(e.scoutIndex+1)} — ${e.actor === 'runner' ? names[e.zone] : 'תחנה '+e.id+(e.boost?' בזינוק':'')}</li>`)
+    `<li>${e.round} · ${e.scoutIndex == null ? names[e.actor] : 'בלש '+(e.scoutIndex+1)} — ${e.actor === 'runner' ? names[e.zone] : e.skipped ? 'אין יעד פנוי · דילוג' : 'תחנה '+e.id+(e.boost?' בזינוק':'')}</li>`)
   const fallbacks = state.decisions?.filter(d => d.source === 'baseline') ?? []
-  const status = !state.decisions ? '' : fallbacks.length
+  const status = solo?.agent !== 'llm' || !state.decisions ? '' : fallbacks.length
     ? `<p role="status">סוכן בסיס החליף את המודל ב־${fallbacks.length} מהלכים עקב ${fallbacks.map(d =>
       d.reason === 'timeout' ? 'חריגה בזמן' : d.reason === 'unavailable' ? 'חוסר זמינות' : 'תשובה לא תקינה'
     ).filter((v, i, a) => a.indexOf(v) === i).join(' / ')}.</p>`
     : '<p>סוכנים · Qwen מקומי</p>'
-  const panel = winner
+  const thinking = state.thinking
+  const turn = thinking ? (thinking === 'runner' ? 'הנמלט' : 'בלש '+thinking) : titles[active]
+  const panel = thinking
+    ? `<div class="role-panel"><h3 role="status">תור ${turn}</h3>
+      <p>${solo.role === 'runner' ? 'התחנה שלך · '+players.runner : 'התפקיד שלך · בלש 1'}</p>
+      ${scoutList(state)}</div>`
+    : winner
     ? `<div class="role-panel"><h3>המשחק הסתיים</h3>
       <p>השליח בתחנה ${players.runner}</p>${scoutList(state)}</div>`
     : rolePanel(state)
   const result = solo && winner === 'scout' ? 'ניצחון לצד הבלשים' : names[winner]+' ניצח!'
   app.innerHTML = `<header>${brand}<button id="start">התחלה מחדש</button><button id="menu">תפריט</button></header>
-    <article class="${winner ? 'finished' : active+'-turn'}"><div><h2 tabindex="-1">${winner ? result : 'תור '+titles[active]} · סיבוב ${round}/${limit}</h2>
+    <article class="${winner ? 'finished' : active+'-turn'}"><div><h2 tabindex="-1">${winner ? result : 'תור '+turn} · סיבוב ${round}/${limit}</h2>
     ${map(state)}
     <p>מלמעלה למטה, שש תחנות בכל רובע — הנמל, השוק, הגבעות</p></div>
     <aside>${panel}${status}
     <h3>יומן ציבורי</h3><ul>${events.join('') || '<li>המרדף התחיל</li>'}</ul></aside></article>`
-  app.querySelector('h2').focus()
+  if (!thinking) app.querySelector('h2').focus()
   for (const target of app.querySelectorAll('[data-id]')) {
     target.onclick = async () => {
-      app.replaceChildren()
+      if (!target.isConnected) return
       const id = Number(target.dataset.id)
-      if (solo?.agent === 'llm') return waitForAgents(session, () => session.move(id))
-      const next = solo ? session.move(id) : await session.move(active, id)
-      if (solo || next.winner) board(next)
+      if (solo) return waitForAgents(session, () => session.move(id))
+      app.replaceChildren()
+      const next = await session.move(active, id)
+      if (next.winner) board(next)
       else pass(next)
     }
     target.onkeydown = event => {

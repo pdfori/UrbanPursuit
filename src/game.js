@@ -18,6 +18,9 @@ export function moves(state, actor) {
     steps.flatMap(neighbors).forEach(id => targets.add(id))
     targets.delete(origin)
   }
+  if (actor === 'scout') {
+    for (const id of state.occupiedScouts ?? []) targets.delete(id)
+  }
   return [...targets].map(id => ({id, boost:!steps.includes(id)}))
 }
 
@@ -32,10 +35,13 @@ export class MoveError extends Error {
 export function play(state,actor,id) {
   if (state.winner) throw new MoveError('GAME_OVER')
   if (actor !== state.active) throw new MoveError('WRONG_TURN')
-  const move = moves(state,actor).find(m => m.id === id)
+  const legal = moves(state, actor)
+  const move = actor === 'scout' && !legal.length && id === null
+    ? { id: state.players.scout, boost: false, skipped: true }
+    : legal.find(m => m.id === id)
   if (!move) throw new MoveError('INVALID_TARGET')
   const next = structuredClone(state)
-  next.players[actor] = id
+  next.players[actor] = move.id
   if (actor === 'runner') next.privateRoute.push(id)
   if (move.boost) next.boosts--
   const event = actor === 'runner' ? {zone:nodes[id-1].zone} : move
@@ -45,8 +51,9 @@ export function play(state,actor,id) {
 }
 
 // Project only public event fields, even if the engine later records private metadata.
-function publicEvent({ round, actor, zone, id, boost }) {
+function publicEvent({ round, actor, zone, id, boost, skipped }) {
   if (actor === 'runner') return { round, actor, zone }
+  if (actor === 'scout' && skipped === true) return { round, actor, id, boost, skipped: true }
   if (actor === 'scout') return { round, actor, id, boost }
   throw new Error('Unknown history actor')
 }

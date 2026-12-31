@@ -77,5 +77,6 @@ test('detached views and rejected moves cannot alter the game or advance bots', 
   expect(() => session.move(99)).toThrow(expect.objectContaining({ code: 'INVALID_TARGET' }))
   expect(session.read()).toStrictEqual(before)
   const next = session.move(3)
-  expect(next.scouts.map(scout => scout.boosts)).toEqual([1, 2])
+  expect(next.scouts).toEqual([{ id: 3, boosts: 1 }, { id: 2, boosts: 1 }])
+  expect(next.winner).toBe('scout')
 })

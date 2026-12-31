@@ -50,3 +50,7 @@ aside ul {margin-top:8px}
 .scout-list {font-size:0.9em}
 .scout-list p {margin:2px 0}
 .badge {font-size:14px;fill:#90ccff;stroke:#112638;stroke-width:4;paint-order:stroke}
+@media (prefers-reduced-motion:no-preference) {
+  .arrived circle {animation:arrival .65s ease-out}
+  @keyframes arrival {from {stroke:#fff;stroke-width:10} to {stroke-width:3}}
+}
